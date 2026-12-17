@@ -12,7 +12,7 @@
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="styles/main.css" />
   </head>
-  <body>
+  <body data-input="hands">
     <canvas id="stage" aria-label="Game area"></canvas>
     <video id="camera" class="camera-source" playsinline muted></video>
 
@@ -22,6 +22,7 @@
         <span class="best">BEST <b data-hud="best">0</b></span>
       </div>
       <div class="hud-center">
+        <span class="timer" data-hud="timer" hidden>60</span>
         <span class="mult" data-hud="mult" hidden>x1</span>
         <div class="effects" data-hud="effects"></div>
       </div>
@@ -32,23 +33,48 @@
       <div class="panel">
         <h1 class="logo">REFLEX<span>BLADE</span></h1>
         <p class="tagline">Slice the fruit. Dodge the bombs. Don't drop anything.</p>
-        <div class="stack">
-          <button class="btn primary" data-action="play" data-input="hands">
+
+        <div class="segmented" role="radiogroup" aria-label="Control method">
+          <button class="seg" role="radio" data-action="set-input" data-input="hands">
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M15 8.5 20 6v12l-5-2.5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/></svg>
-            Play with your hands
+            Hands
           </button>
-          <button class="btn" data-action="play" data-input="pointer">Play with mouse or touch</button>
+          <button class="seg" role="radio" data-action="set-input" data-input="pointer">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3l14 7-6 2-2 6z"/></svg>
+            Mouse / touch
+          </button>
         </div>
-        <p class="hint">
-          Hand tracking runs entirely in your browser. Your camera feed never leaves this device.
-          With hands, hover a button to press it.
+
+        <div class="modes">
+          <button class="mode-card" data-action="play" data-mode="classic">
+            <span class="mode-name">Classic</span>
+            <span class="mode-desc">3 lives. Drop a fruit, lose a life. Hit a bomb, game over.</span>
+            <span class="mode-best">BEST <b data-best="classic">0</b></span>
+          </button>
+          <button class="mode-card" data-action="play" data-mode="blitz">
+            <span class="mode-name">Blitz</span>
+            <span class="mode-desc">60 seconds, nonstop fruit. Bombs cost you 5 seconds.</span>
+            <span class="mode-best">BEST <b data-best="blitz">0</b></span>
+          </button>
+        </div>
+
+        <p class="hint" data-show-for="hands">
+          Point with your index finger. Hover a button to press it.
+          Tracking runs in your browser; video never leaves this device.
         </p>
+        <p class="hint" data-show-for="pointer">Press and drag to slice. Try it on the fruit behind this card.</p>
       </div>
     </section>
 
-    <p id="status" class="status" role="status" aria-live="polite" hidden></p>
-
-    <div id="dwell" class="dwell" hidden aria-hidden="true"><div class="dwell-ring"></div></div>
+    <section id="paused" class="overlay" hidden>
+      <div class="panel">
+        <p class="eyebrow">Paused</p>
+        <div class="row">
+          <button class="btn primary" data-action="resume">Resume</button>
+          <button class="btn" data-action="menu">Quit to menu</button>
+        </div>
+      </div>
+    </section>
 
     <section id="gameover" class="overlay" hidden>
       <div class="panel">
@@ -62,11 +88,33 @@
           <div><dt>Top streak</dt><dd id="stat-streak">0</dd></div>
         </dl>
         <div class="row">
-          <button class="btn primary" data-action="play">Play again</button>
+          <button class="btn primary" data-action="replay">Play again</button>
           <button class="btn" data-action="menu">Menu</button>
         </div>
       </div>
     </section>
+
+    <nav class="toolbar" aria-label="Settings">
+      <button class="tool" data-action="pause" data-tool="pause" title="Pause (Esc)" aria-label="Pause" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+      </button>
+      <button class="tool" data-action="toggle" data-setting="sound" title="Sound (M)" aria-label="Sound">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <button class="tool" data-action="toggle" data-setting="cameraFeed" title="Camera backdrop (C)" aria-label="Camera backdrop">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 8.5 20 6v12l-5-2.5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/></svg>
+      </button>
+      <button class="tool" data-action="toggle" data-setting="skeleton" title="Hand skeleton (D)" aria-label="Hand skeleton overlay">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 20v-6M10 20V6M14 20V4M18 20V8M6 14l4-8M10 6l4-2M14 4l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <a class="tool" href="https://github.com/PiYuSh2924/Fruit-Ninja-CV" target="_blank" rel="noopener" title="Source on GitHub" aria-label="Source on GitHub">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.6 2.4 1.1 3 .9.1-.7.4-1.1.6-1.4-2.2-.3-4.6-1.1-4.6-5a3.9 3.9 0 0 1 1-2.7 3.6 3.6 0 0 1 .1-2.7s.8-.3 2.7 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.7a3.9 3.9 0 0 1 1 2.7c0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"/></svg>
+      </a>
+    </nav>
+
+    <p id="status" class="status" role="status" aria-live="polite" hidden></p>
+
+    <div id="dwell" class="dwell" hidden aria-hidden="true"><div class="dwell-ring"></div></div>
 
     <script type="module" src="src/main.js"></script>
   </body>

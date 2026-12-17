@@ -403,3 +403,200 @@ body[data-input="hands"] #stage {
   transform: scale(1.04);
   box-shadow: 0 0 0 2px var(--accent), 0 0 30px rgba(125, 249, 255, 0.45);
 }
+
+/* ---------- Menu: input switch and mode cards ---------- */
+
+.segmented {
+  display: inline-flex;
+  padding: 4px;
+  gap: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  margin-bottom: 1rem;
+}
+
+.seg {
+  font: 700 0.9rem var(--font);
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.55rem 1rem;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, transform 0.12s;
+}
+
+.seg svg {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.2em;
+  margin-right: 0.3em;
+  fill: currentColor;
+}
+
+.seg[aria-checked="true"] {
+  color: #041018;
+  background: var(--accent);
+}
+
+.seg.dwell-hover {
+  transform: scale(1.05);
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.mode-card {
+  display: grid;
+  gap: 0.4rem;
+  align-content: start;
+  text-align: left;
+  padding: 1rem 1rem 0.9rem;
+  color: var(--ink);
+  font-family: var(--font);
+  background: linear-gradient(160deg, rgba(125, 249, 255, 0.1), rgba(255, 255, 255, 0.02));
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s;
+}
+
+.mode-card[data-mode="blitz"] {
+  background: linear-gradient(160deg, rgba(255, 61, 127, 0.14), rgba(255, 255, 255, 0.02));
+}
+
+.mode-card:hover,
+.mode-card.dwell-hover {
+  transform: translateY(-2px) scale(1.02);
+  border-color: var(--accent);
+  box-shadow: 0 0 30px rgba(125, 249, 255, 0.25);
+}
+
+.mode-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.mode-name {
+  font: 900 1.35rem var(--display);
+  font-style: italic;
+}
+
+.mode-desc {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.mode-best {
+  margin-top: 0.2rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.mode-best b {
+  color: var(--gold);
+}
+
+body[data-input="hands"] [data-show-for="pointer"],
+body[data-input="pointer"] [data-show-for="hands"] {
+  display: none;
+}
+
+/* ---------- HUD timer ---------- */
+
+.timer {
+  font: 900 2rem / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+  padding: 0.3rem 0.9rem;
+  border-radius: 12px;
+  background: rgba(7, 6, 15, 0.5);
+  border: 1px solid var(--line);
+}
+
+.timer.urgent {
+  color: var(--hot);
+  border-color: rgba(255, 61, 127, 0.6);
+  animation: throb 1s ease-in-out infinite;
+}
+
+@keyframes throb {
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+/* ---------- Toolbar ---------- */
+
+.toolbar {
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 0.4rem;
+  z-index: 5;
+}
+
+.tool {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--muted);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.tool svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.tool:hover,
+.tool[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: rgba(125, 249, 255, 0.45);
+}
+
+.tool[aria-pressed="false"] {
+  opacity: 0.6;
+}
+
+.tool:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Settings only matter in hand mode. */
+body[data-input="pointer"] [data-setting="cameraFeed"],
+body[data-input="pointer"] [data-setting="skeleton"] {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  .modes {
+    grid-template-columns: 1fr;
+  }
+
+  .panel {
+    padding: 1.5rem 1.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timer.urgent {
+    animation: none;
+  }
+}

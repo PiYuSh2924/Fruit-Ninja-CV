@@ -59,7 +59,8 @@ export class Fx {
         break;
       }
       case 'bomb':
-        this.flash = 1;
+        if (p.penalty) this.#text(`-${p.penalty}s`, p.x, Math.max(80, p.y - 70), { size: 60, color: '#ff3d7f', life: 1.3, pop: true });
+        this.flash = p.penalty ? 0.6 : 1;
         this.flashColor = '255,255,255';
         this.#shake(1);
         this.rings.push({ x: p.x, y: p.y, r: 10, speed: 2600, width: 30, color: '#ffffff', life: 0.5, max: 0.5 });

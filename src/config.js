@@ -6,6 +6,10 @@ export const GRAVITY = 1650; // world units / s^2
 
 export const CLASSIC_LIVES = 3;
 
+// Blitz: a fixed clock, no lives. Bombs cost time instead of ending the run.
+export const BLITZ_SECONDS = 60;
+export const BLITZ_BOMB_PENALTY = 5;
+
 export const BLADE = {
   // How long (seconds) a point stays in the visible trail.
   trailSeconds: 0.14,

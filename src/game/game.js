@@ -1,4 +1,4 @@
-import { CLASSIC_LIVES } from '../config.js';
+import { BLITZ_BOMB_PENALTY, BLITZ_SECONDS, CLASSIC_LIVES } from '../config.js';
 import { angleOf, segmentIntersectsCircle } from '../core/geometry.js';
 import { createRng } from '../core/rng.js';
 import { createThrowable, splitIntoHalves, stepBody } from './entities.js';
@@ -13,6 +13,7 @@ import { difficultyAt, planWave } from './spawner.js';
  *
  * Modes:
  *   classic  – 3 lives, a dropped fruit costs a life, a bomb ends the run
+ *   blitz    – 60 second clock, no lives, a bomb costs 5 seconds
  *   attract  – menu background: no score, no lives, no bombs
  *
  * Power-ups (special fruit):
@@ -32,6 +33,7 @@ export class Game {
 
     this.score = 0;
     this.lives = mode === 'classic' ? CLASSIC_LIVES : Infinity;
+    this.timeLeft = mode === 'blitz' ? BLITZ_SECONDS : Infinity;
     this.elapsed = 0;
     this.over = false;
     this.endReason = null;
@@ -70,6 +72,10 @@ export class Game {
     if (!this.over) {
       this.elapsed += dt;
       this.#spawn(dt);
+      if (this.mode === 'blitz') {
+        this.timeLeft = Math.max(0, this.timeLeft - dt);
+        if (this.timeLeft === 0) this.#end('time');
+      }
     }
 
     for (const t of this.throwables) stepBody(t, dt);
@@ -105,7 +111,7 @@ export class Game {
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0) {
       const wave = planWave(this.rng, {
-        elapsed: this.mode === 'attract' ? 10 : this.elapsed,
+        elapsed: this.#pace(),
         width: this.width,
         height: this.height,
         bombs: this.mode !== 'attract',
@@ -113,7 +119,7 @@ export class Game {
       });
       this.queue.push(...wave);
       const lastDelay = Math.max(...wave.map((s) => s.delay));
-      const interval = this.mode === 'attract' ? 1.6 : difficultyAt(this.elapsed).waveInterval;
+      const interval = this.mode === 'attract' ? 1.6 : difficultyAt(this.#pace()).waveInterval;
       this.spawnTimer = interval + lastDelay;
     }
 
@@ -129,12 +135,19 @@ export class Game {
     }
   }
 
+  /** Difficulty clock: blitz starts warm and ramps twice as fast. */
+  #pace() {
+    if (this.mode === 'attract') return 10;
+    if (this.mode === 'blitz') return 20 + this.elapsed * 2;
+    return this.elapsed;
+  }
+
   #cutFruit(fruit, angle, speed) {
     this.halves.push(...splitIntoHalves(fruit, angle, speed));
     this.combo.register(this.elapsed, fruit.x, fruit.y);
 
     if (this.mode === 'attract') {
-      this.emit('slice', { fruit, angle, points: 0 });
+      this.emit('slice', { fruit, angle, points: 0, chain: this.combo.count });
       return;
     }
 
@@ -143,7 +156,7 @@ export class Game {
     this.stats.bestStreak = Math.max(this.stats.bestStreak, this.streak);
     const points = fruit.def.points * this.multiplier;
     this.score += points;
-    this.emit('slice', { fruit, angle, points, multiplier: this.multiplier });
+    this.emit('slice', { fruit, angle, points, multiplier: this.multiplier, chain: this.combo.count });
 
     const effect = fruit.def.effect;
     if (effect) {
@@ -163,7 +176,14 @@ export class Game {
   }
 
   #detonate(bomb) {
-    this.emit('bomb', bomb);
+    if (this.mode === 'blitz') {
+      this.streak = 0;
+      this.timeLeft = Math.max(0, this.timeLeft - BLITZ_BOMB_PENALTY);
+      this.emit('bomb', { x: bomb.x, y: bomb.y, penalty: BLITZ_BOMB_PENALTY });
+      if (this.timeLeft === 0) this.#end('time');
+      return;
+    }
+    this.emit('bomb', { x: bomb.x, y: bomb.y, penalty: 0 });
     if (this.mode === 'classic') this.#end('bomb');
   }
 
@@ -185,11 +205,9 @@ export class Game {
     if (this.mode === 'attract' || this.over) return;
     this.streak = 0;
     this.stats.missed++;
-    if (this.mode === 'classic') {
-      this.lives--;
-      this.emit('miss', { fruit, lives: this.lives });
-      if (this.lives <= 0) this.#end('lives');
-    }
+    if (this.mode === 'classic') this.lives--;
+    this.emit('miss', { fruit, lives: this.lives });
+    if (this.lives <= 0) this.#end('lives');
   }
 
   #end(reason) {

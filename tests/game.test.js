@@ -134,3 +134,26 @@ test('letting a power-up fall costs nothing', async () => {
   game.update(0.016);
   assert.equal(game.lives, 3);
 });
+
+test('blitz: the clock ends the run, misses cost no lives', () => {
+  const { game, events } = newGame('blitz');
+  const dropped = place(game, 'fruit', 500, 1100);
+  dropped.vy = 100;
+  game.update(0.016);
+  assert.equal(game.over, false);
+  for (let i = 0; i < 61 * 20; i++) game.update(0.05);
+  assert.equal(game.over, true);
+  assert.equal(game.endReason, 'time');
+  assert.ok(events.some((e) => e.type === 'gameover'));
+});
+
+test('blitz: a bomb costs time and the streak, not the run', async () => {
+  const { BLITZ_BOMB_PENALTY, BLITZ_SECONDS } = await import('../src/config.js');
+  const { game } = newGame('blitz');
+  game.streak = 10;
+  place(game, 'bomb', 500, 500);
+  game.slice(swipe(400, 500, 600, 500));
+  assert.equal(game.over, false);
+  assert.equal(game.streak, 0);
+  assert.equal(game.timeLeft, BLITZ_SECONDS - BLITZ_BOMB_PENALTY);
+});

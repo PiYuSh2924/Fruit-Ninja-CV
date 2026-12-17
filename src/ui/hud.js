@@ -10,6 +10,7 @@ export class Hud {
     this.livesEl = root.querySelector('[data-hud="lives"]');
     this.multEl = root.querySelector('[data-hud="mult"]');
     this.effectsEl = root.querySelector('[data-hud="effects"]');
+    this.timerEl = root.querySelector('[data-hud="timer"]');
     this.last = {};
   }
 
@@ -25,6 +26,12 @@ export class Hud {
       this.multEl.textContent = `x${v}`;
       this.multEl.dataset.level = v;
       this.multEl.hidden = v === 1;
+    });
+    const timer = Number.isFinite(game.timeLeft) ? Math.ceil(game.timeLeft) : null;
+    this.#set('timer', timer, (v) => {
+      this.timerEl.hidden = v === null;
+      this.timerEl.textContent = v ?? '';
+      this.timerEl.classList.toggle('urgent', v !== null && v <= 10);
     });
     const fx = game.effects;
     const effects = [fx.slowmo > 0 ? `FROST ${Math.ceil(fx.slowmo)}` : '', fx.frenzy > 0 ? `FRENZY ${Math.ceil(fx.frenzy)}` : '']
