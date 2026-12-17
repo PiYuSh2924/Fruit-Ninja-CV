@@ -27,7 +27,7 @@ Your webcam tracks 21 points on each hand in real time, and your index finger be
 - **Two modes.** *Classic*: 3 lives, and a bomb ends the run. *Blitz*: 60 seconds of nonstop fruit, where each bomb costs 5 seconds.
 - **Private by design.** Video frames never leave your device. Nothing is uploaded and nothing is tracked.
 - **Works everywhere.** No webcam? Mouse, touch and pen work too, and touch devices default to them.
-- **Zero build step, zero runtime dependencies.** Plain ES modules you can read in an afternoon, with 30 unit tests.
+- **Zero build step, zero runtime dependencies.** Plain ES modules you can read in an afternoon, with 31 unit tests.
 
 ## How it works
 

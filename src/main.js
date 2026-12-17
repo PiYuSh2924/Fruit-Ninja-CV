@@ -37,6 +37,8 @@ function saveSettings() {
 // ---------- Core systems ----------
 
 const canvas = $('#stage');
+const tintEl = $('#tint');
+const cameraEl = $('#camera');
 const renderer = new Renderer(canvas);
 const fx = new Fx();
 const sfx = new Sfx({ muted: !settings.sound });
@@ -45,7 +47,7 @@ let world = renderer.resize();
 const pointerBlade = new Blade('pointer', { minSpeed: BLADE.minSliceSpeed.pointer });
 new PointerInput(canvas, pointerBlade, (x, y) => renderer.toWorld(x, y));
 
-const tracker = new HandTracker($('#camera'));
+const tracker = new HandTracker(cameraEl);
 const HAND_COLORS = ['#7df9ff', '#ff5cf4'];
 const handBlades = new Map(); // tracker hand id -> Blade
 const dwell = new DwellCursor($('#dwell'));
@@ -262,15 +264,19 @@ window.addEventListener('resize', () => {
 let handHintShown = false;
 
 startLoop((dt, now) => {
-  const hands = tracker.ready ? tracker.update(now, world) : [];
+  const { hands, fresh } = tracker.ready ? tracker.update(world) : { hands: [], fresh: false };
 
   // Each visible hand drives its own blade; hands that left the frame lift.
-  const visible = new Set();
-  for (const hand of hands) {
-    visible.add(hand.id);
-    bladeForHand(hand.id).push(hand.tip.x, hand.tip.y, now);
+  // Only new camera frames are fed in, stamped with their capture time, so
+  // blade speed reflects real finger speed.
+  if (fresh) {
+    const visible = new Set();
+    for (const hand of hands) {
+      visible.add(hand.id);
+      bladeForHand(hand.id).push(hand.tip.x, hand.tip.y, hand.t);
+    }
+    for (const [id, blade] of handBlades) if (!visible.has(id)) blade.lift();
   }
-  for (const [id, blade] of handBlades) if (!visible.has(id)) blade.lift();
 
   const blades = [pointerBlade, ...handBlades.values()];
   const running = phase !== 'paused';
@@ -298,11 +304,15 @@ startLoop((dt, now) => {
 
   if (phase !== 'menu' && phase !== 'results') hud.update(game, best);
 
+  // CSS layers: toggling classes is free; the browser only repaints on change.
+  cameraEl.classList.toggle('visible', tracker.ready && settings.cameraFeed);
+  tintEl.classList.toggle('frost', game.effects.slowmo > 0);
+  tintEl.classList.toggle('frenzy', game.effects.frenzy > 0);
+
   renderer.render({
     game,
     blades,
     time: now,
-    camera: tracker.ready ? { video: tracker.video, opacity: settings.cameraFeed ? 0.35 : 0 } : null,
     hands,
     skeleton: settings.skeleton,
     fx,

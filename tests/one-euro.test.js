@@ -46,3 +46,14 @@ test('landmarks are mirrored and cover-fitted to the world', () => {
   const corner = landmarkToWorld({ x: 0, y: 0 }, video, world, 2);
   assert.deepEqual(corner, { x: 1600, y: 0 });
 });
+
+test('prediction leads a moving point and is capped', async () => {
+  const { OneEuroFilter2D } = await import('../src/core/one-euro.js');
+  const f = new OneEuroFilter2D({ minCutoff: 1.8, beta: 0.05 });
+  let out;
+  for (let i = 0; i <= 10; i++) out = f.filter(i * 100, 0, i / 30); // 3000 units/s to the right
+  const ahead = f.predict(0.035);
+  assert.ok(ahead.x > out.x, 'predicts in the direction of motion');
+  const capped = f.predict(10, 50);
+  assert.ok(Math.abs(capped.x - out.x - 50) < 1e-6, 'never jumps further than the cap');
+});

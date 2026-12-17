@@ -63,4 +63,20 @@ export class OneEuroFilter2D {
   filter(x, y, t) {
     return { x: this.fx.filter(x, t), y: this.fy.filter(y, t) };
   }
+
+  /**
+   * Extrapolate the filtered point `lead` seconds ahead using the filter's
+   * own velocity estimate, capped at `maxStep` so a misdetection can never
+   * fling the blade across the screen.
+   */
+  predict(lead, maxStep = Infinity) {
+    let dx = this.fx.dx * lead;
+    let dy = this.fy.dx * lead;
+    const len = Math.hypot(dx, dy);
+    if (len > maxStep) {
+      dx *= maxStep / len;
+      dy *= maxStep / len;
+    }
+    return { x: this.fx.x + dx, y: this.fy.x + dy };
+  }
 }

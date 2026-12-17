@@ -9,6 +9,15 @@ const MODEL_URL =
 
 export const INDEX_TIP = 8;
 
+// Fingertip smoothing. A higher beta lets fast swipes through almost
+// unfiltered, so the blade no longer trails the finger.
+const FILTER = { minCutoff: 1.8, beta: 0.05, dCutoff: 1.2 };
+
+// The fingertip we see is already one camera frame plus one inference old.
+// Extrapolating by about that much cancels most of the perceived lag.
+const PREDICT_SECONDS = 0.035;
+const PREDICT_MAX = 70; // world units
+
 /** Landmark pairs that form the hand skeleton (for the debug overlay). */
 export const HAND_CONNECTIONS = [
   [0, 1], [1, 2], [2, 3], [3, 4],
@@ -44,8 +53,12 @@ export function landmarkToWorld(lm, video, world, reach = 1.25) {
  * Webcam + MediaPipe HandLandmarker. Runs entirely in the browser: video
  * frames never leave the device.
  *
- * Each frame, call `update(now, world)`. It returns the tracked hands as
- * { id, tip: {x, y}, landmarks: [{x, y}] } in world units, already smoothed.
+ * Detection runs from requestVideoFrameCallback, the moment the camera
+ * delivers a frame, rather than waiting for the next animation frame. The
+ * game loop calls `update(world)` to read the latest result: { hands, fresh }.
+ * `fresh` is true only once per camera frame, so blades get real samples,
+ * not render-rate duplicates. Hands are { id, t, tip, landmarks } in world
+ * units, already smoothed.
  */
 export class HandTracker {
   constructor(video) {
@@ -55,6 +68,9 @@ export class HandTracker {
     this.error = null;
     this.hands = [];
     this.filters = new Map();
+    this.world = null;
+    this.frame = 0;
+    this.consumed = 0;
     this.lastVideoTime = -1;
     this.lastSeen = 0;
     this.inferenceMs = 0;
@@ -65,8 +81,15 @@ export class HandTracker {
   }
 
   /** Ask for the camera and load the model in parallel. */
-  async start(onStatus = () => {}) {
-    if (this.status === 'ready' || this.status === 'loading') return;
+  start(onStatus = () => {}) {
+    // A second caller (e.g. picking a mode while the model is still loading)
+    // waits for the same start-up instead of giving up immediately.
+    if (this.status === 'ready') return Promise.resolve();
+    if (this.status !== 'loading') this.starting = this.#start(onStatus);
+    return this.starting;
+  }
+
+  async #start(onStatus) {
     this.status = 'loading';
     onStatus('loading');
     try {
@@ -74,6 +97,7 @@ export class HandTracker {
       this.landmarker = landmarker;
       this.status = 'ready';
       this.lastSeen = performance.now() / 1000;
+      this.#scheduleFrames();
       onStatus('ready');
     } catch (err) {
       this.status = 'error';
@@ -90,27 +114,53 @@ export class HandTracker {
     if (this.status === 'ready') this.status = 'idle';
   }
 
-  update(now, world) {
+  /** Latest tracking result. Call once per game frame. */
+  update(world) {
+    this.world = world;
+    // Browsers without requestVideoFrameCallback poll here instead.
+    if (!this.hasFrameCallback) this.#detect();
+    const fresh = this.frame !== this.consumed;
+    this.consumed = this.frame;
+    return { hands: this.hands, fresh };
+  }
+
+  #scheduleFrames() {
     const { video } = this;
-    if (!this.ready || video.readyState < 2) return this.hands;
-    if (video.currentTime === this.lastVideoTime) return this.hands;
+    this.hasFrameCallback = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
+    if (!this.hasFrameCallback) return;
+    const onFrame = () => {
+      if (!this.ready) return;
+      this.#detect();
+      video.requestVideoFrameCallback(onFrame);
+    };
+    video.requestVideoFrameCallback(onFrame);
+  }
+
+  #detect() {
+    const { video, world } = this;
+    if (!this.ready || !world || video.readyState < 2) return;
+    if (video.currentTime === this.lastVideoTime) return;
     this.lastVideoTime = video.currentTime;
 
     const t0 = performance.now();
     const result = this.landmarker.detectForVideo(video, t0);
     this.inferenceMs = this.inferenceMs * 0.9 + (performance.now() - t0) * 0.1;
+    const now = t0 / 1000;
 
     const frame = { width: video.videoWidth, height: video.videoHeight };
     const seen = new Set();
     this.hands = result.landmarks.map((landmarks, i) => {
       const id = result.handedness?.[i]?.[0]?.categoryName ?? `hand${i}`;
       seen.add(id);
-      if (!this.filters.has(id)) this.filters.set(id, new OneEuroFilter2D({ minCutoff: 1.5, beta: 0.012 }));
+      if (!this.filters.has(id)) this.filters.set(id, new OneEuroFilter2D(FILTER));
+      const filter = this.filters.get(id);
       const raw = landmarkToWorld(landmarks[INDEX_TIP], frame, world);
-      const tip = this.filters.get(id).filter(raw.x, raw.y, now);
+      filter.filter(raw.x, raw.y, now);
+      const predicted = filter.predict(PREDICT_SECONDS, PREDICT_MAX);
       return {
         id,
-        tip,
+        t: now,
+        tip: { x: clamp(predicted.x, 0, world.width), y: clamp(predicted.y, 0, world.height) },
         landmarks: landmarks.map((lm) => landmarkToWorld(lm, frame, world)),
       };
     });
@@ -118,7 +168,7 @@ export class HandTracker {
     // A hand that disappears and comes back should not inherit stale smoothing.
     for (const [id, f] of this.filters) if (!seen.has(id)) f.reset();
     if (this.hands.length) this.lastSeen = now;
-    return this.hands;
+    this.frame++;
   }
 
   async #loadModel() {
@@ -143,7 +193,10 @@ export class HandTracker {
   async #openCamera() {
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('unsupported');
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
+      // 640x480 is plenty for hand landmarks (the model downsamples to 224px
+      // anyway) and is far cheaper to capture and upload to the GPU than 720p,
+      // which shortens every frame of the pipeline.
+      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 } },
       audio: false,
     });
     this.video.srcObject = stream;

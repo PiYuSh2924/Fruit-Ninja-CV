@@ -26,9 +26,11 @@ export class Blade {
 
     if (prev && t > prev.t) {
       const speed = distance(prev.x, prev.y, x, y) / (t - prev.t);
-      // Light smoothing so one jittery sample does not flicker the blade.
+      // Smoothed speed drives the visuals; the cut gate also accepts the raw
+      // speed, so the very first fast sample of a swipe already cuts instead
+      // of waiting a frame for the average to catch up.
       this.speed = this.speed * 0.4 + speed * 0.6;
-      if (this.speed >= this.minSpeed) {
+      if (Math.max(this.speed, speed) >= this.minSpeed) {
         this.pending.push({ ax: prev.x, ay: prev.y, bx: x, by: y, speed: this.speed, blade: this.id });
       }
     }

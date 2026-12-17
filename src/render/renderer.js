@@ -3,9 +3,17 @@ import { WORLD_HEIGHT } from '../config.js';
 import { HAND_CONNECTIONS, INDEX_TIP } from '../input/hand-tracker.js';
 import { drawBomb, drawCutFace, drawFruitBody } from './fruit-art.js';
 
+// Device-pixel ratio cap. Above 1.5 the canvas fills 78% more pixels per
+// frame for detail nobody can see mid-swipe, and fill rate is the bottleneck.
+const MAX_DPR = 1.5;
+
 /**
  * Canvas renderer. Owns the world <-> screen mapping: the world is always
  * WORLD_HEIGHT units tall, so `scale` converts world units to CSS pixels.
+ *
+ * The canvas is transparent and only draws what moves. The static
+ * background, the webcam backdrop and the power-up tints are CSS layers
+ * underneath and on top, composited by the GPU for free (see main.css).
  */
 export class Renderer {
   constructor(canvas) {
@@ -18,7 +26,7 @@ export class Renderer {
 
   /** Match the backing store to the element size and device pixel ratio. */
   resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
     const cssW = this.canvas.clientWidth;
     const cssH = this.canvas.clientHeight;
     this.canvas.width = Math.round(cssW * dpr);
@@ -40,17 +48,14 @@ export class Renderer {
   }
 
   /**
-   * @param frame.camera  { video, opacity } to draw the webcam behind the game
    * @param frame.hands   tracked hands (world units) for the overlay
    * @param frame.skeleton draw the full landmark skeleton, not just fingertips
    */
-  render({ game, blades, time, camera = null, hands = [], skeleton = false, fx = null }) {
+  render({ game, blades, time, hands = [], skeleton = false, fx = null }) {
     const { ctx } = this;
     const base = this.dpr * this.scale;
-    ctx.setTransform(base, 0, 0, base, 0, 0);
-
-    this.#background(ctx);
-    if (camera?.opacity > 0 && camera.video.readyState >= 2) this.#camera(ctx, camera);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
     // Everything in the world shakes; the HUD-like overlays below do not.
     const shake = fx ? fx.shakeOffset(time) : { x: 0, y: 0 };
@@ -66,44 +71,7 @@ export class Renderer {
     ctx.setTransform(base, 0, 0, base, 0, 0);
     for (const blade of blades) this.#trail(ctx, blade, time);
     for (const hand of hands) this.#hand(ctx, hand, skeleton);
-    if (game) this.#effectTint(ctx, game, time);
     fx?.drawFlash(ctx, this.width, this.height);
-  }
-
-  /** Coloured edge glow while a power-up is active. */
-  #effectTint(ctx, game, time) {
-    const { slowmo, frenzy } = game.effects;
-    const tints = [];
-    if (slowmo > 0) tints.push(['127,216,255', Math.min(1, slowmo / 0.5)]);
-    if (frenzy > 0) tints.push(['255,209,102', Math.min(1, frenzy / 0.5)]);
-    for (const [rgb, fade] of tints) {
-      const pulse = 0.8 + 0.2 * Math.sin(time * 5);
-      const g = ctx.createRadialGradient(
-        this.width / 2, this.height / 2, this.height * 0.45,
-        this.width / 2, this.height / 2, Math.max(this.width, this.height) * 0.75,
-      );
-      g.addColorStop(0, `rgba(${rgb},0)`);
-      g.addColorStop(1, `rgba(${rgb},${0.35 * fade * pulse})`);
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, this.width, this.height);
-    }
-  }
-
-  /** Mirrored, cover-fitted webcam feed, matching landmarkToWorld(). */
-  #camera(ctx, { video, opacity }) {
-    const vw = video.videoWidth;
-    const vh = video.videoHeight;
-    const s = Math.max(this.width / vw, this.height / vh);
-    ctx.save();
-    ctx.globalAlpha = opacity;
-    ctx.translate(this.width, 0);
-    ctx.scale(-1, 1);
-    ctx.drawImage(video, (this.width - vw * s) / 2, (this.height - vh * s) / 2, vw * s, vh * s);
-    ctx.restore();
-
-    // Tint so the feed sits behind the game instead of competing with it.
-    ctx.fillStyle = 'rgba(7,6,15,0.45)';
-    ctx.fillRect(0, 0, this.width, this.height);
   }
 
   #hand(ctx, hand, skeleton) {
@@ -142,36 +110,6 @@ export class Renderer {
     ctx.restore();
   }
 
-  #background(ctx) {
-    const { width: w, height: h } = this;
-    const g = ctx.createLinearGradient(0, 0, 0, h);
-    g.addColorStop(0, '#0d0b1f');
-    g.addColorStop(1, '#05040c');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-
-    // Faint perspective grid gives depth without competing with the fruit.
-    ctx.strokeStyle = 'rgba(125,249,255,0.05)';
-    ctx.lineWidth = 1 / this.scale;
-    const step = 80;
-    ctx.beginPath();
-    for (let x = (w % step) / 2; x < w; x += step) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-    }
-    for (let y = step; y < h; y += step) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-    }
-    ctx.stroke();
-
-    const v = ctx.createRadialGradient(w / 2, h / 2, h * 0.3, w / 2, h / 2, Math.max(w, h) * 0.8);
-    v.addColorStop(0, 'rgba(0,0,0,0)');
-    v.addColorStop(1, 'rgba(0,0,0,0.55)');
-    ctx.fillStyle = v;
-    ctx.fillRect(0, 0, w, h);
-  }
-
   #throwable(ctx, t, time) {
     ctx.save();
     ctx.translate(t.x, t.y);
@@ -207,14 +145,21 @@ export class Renderer {
     ctx.fill();
   }
 
-  /** Tapered, glowing ribbon through the blade's recent points. */
+  /**
+   * Tapered, glowing ribbon through the blade's recent points.
+   *
+   * The glow is two wide translucent strokes under the ribbon instead of
+   * canvas shadowBlur, which re-blurs the whole path every frame and used to
+   * cost more than the rest of the scene combined.
+   */
   #trail(ctx, blade, time) {
     const pts = blade.points;
-    if (pts.length < 2) return;
+    const n = pts.length;
+    if (n < 2) return;
 
     const left = [];
     const right = [];
-    const n = pts.length;
+    const widths = [];
     for (let i = 0; i < n; i++) {
       const p = pts[i];
       const q = pts[Math.min(i + 1, n - 1)];
@@ -224,28 +169,44 @@ export class Renderer {
       const len = Math.hypot(dx, dy) || 1;
       const age = Math.min(1, (time - p.t) / blade.trailSeconds);
       const w = 9 * (1 - age) * (i / (n - 1));
-      left.push([p.x - (dy / len) * w, p.y + (dx / len) * w]);
-      right.push([p.x + (dy / len) * w, p.y - (dx / len) * w]);
+      widths.push(w);
+      left.push(p.x - (dy / len) * w, p.y + (dx / len) * w);
+      right.push(p.x + (dy / len) * w, p.y - (dx / len) * w);
     }
 
+    const color = blade.cutting ? blade.color : 'rgba(255,255,255,0.35)';
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    ctx.shadowColor = blade.color;
-    ctx.shadowBlur = 18;
-    ctx.fillStyle = blade.cutting ? blade.color : 'rgba(255,255,255,0.35)';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = color;
+
+    // Glow: one stroke per segment so it tapers with the ribbon.
+    for (const [spread, alpha] of [[4, 0.12], [2.2, 0.22]]) {
+      ctx.globalAlpha = alpha;
+      for (let i = 1; i < n; i++) {
+        ctx.lineWidth = widths[i] * spread + 1;
+        ctx.beginPath();
+        ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+        ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.stroke();
+      }
+    }
+
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.moveTo(left[0][0], left[0][1]);
-    for (const [x, y] of left) ctx.lineTo(x, y);
-    for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i][0], right[i][1]);
+    ctx.moveTo(left[0], left[1]);
+    for (let i = 2; i < left.length; i += 2) ctx.lineTo(left[i], left[i + 1]);
+    for (let i = right.length - 2; i >= 0; i -= 2) ctx.lineTo(right[i], right[i + 1]);
     ctx.closePath();
     ctx.fill();
 
-    ctx.shadowBlur = 0;
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
     ctx.beginPath();
     ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 0; i < n; i++) ctx.lineTo((left[i][0] + pts[i].x) / 2, (left[i][1] + pts[i].y) / 2);
-    for (let i = n - 1; i >= 0; i--) ctx.lineTo((right[i][0] + pts[i].x) / 2, (right[i][1] + pts[i].y) / 2);
+    for (let i = 0; i < n; i++) ctx.lineTo((left[i * 2] + pts[i].x) / 2, (left[i * 2 + 1] + pts[i].y) / 2);
+    for (let i = n - 1; i >= 0; i--) ctx.lineTo((right[i * 2] + pts[i].x) / 2, (right[i * 2 + 1] + pts[i].y) / 2);
     ctx.closePath();
     ctx.fill();
     ctx.restore();

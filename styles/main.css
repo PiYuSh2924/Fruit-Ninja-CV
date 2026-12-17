@@ -27,7 +27,18 @@ body {
   user-select: none;
 }
 
+/* Static backdrop, painted once by the browser instead of every frame by
+   the canvas: vignette, faint grid, vertical gradient. */
+body {
+  background:
+    radial-gradient(ellipse at center, transparent 40%, rgba(0, 0, 0, 0.55) 100%),
+    linear-gradient(rgba(125, 249, 255, 0.045) 1px, transparent 1px) 0 0 / 64px 64px,
+    linear-gradient(90deg, rgba(125, 249, 255, 0.045) 1px, transparent 1px) 0 0 / 64px 64px,
+    linear-gradient(#0d0b1f, #05040c) fixed;
+}
+
 #stage {
+  z-index: 1;
   position: fixed;
   inset: 0;
   width: 100%;
@@ -44,6 +55,7 @@ body {
 /* ---------- HUD ---------- */
 
 .hud {
+  z-index: 3;
   position: fixed;
   inset: 0 0 auto 0;
   display: flex;
@@ -143,6 +155,7 @@ body {
 /* ---------- Overlays ---------- */
 
 .overlay {
+  z-index: 4;
   position: fixed;
   inset: 0;
   display: grid;
@@ -299,14 +312,56 @@ body {
 
 /* ---------- Hand tracking ---------- */
 
-/* The <video> only feeds the model and canvas. It stays in the layout (some
-   browsers stop decoding display:none video) but is invisible. */
+/* The webcam backdrop is the <video> element itself, mirrored and
+   cover-fitted by CSS so the GPU composites it. This matches
+   landmarkToWorld() exactly: same mirroring, same cover fit. */
 .camera-source {
   position: fixed;
-  width: 1px;
-  height: 1px;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
   opacity: 0;
   pointer-events: none;
+  transition: opacity 0.4s;
+}
+
+.camera-source.visible {
+  opacity: 0.3;
+}
+
+/* Power-up edge glow. A CSS layer, so a full-screen gradient costs nothing per frame. */
+.tint {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s;
+  animation: tint-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.tint.frost {
+  opacity: 1;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(127, 216, 255, 0.35) 100%);
+}
+
+.tint.frenzy {
+  opacity: 1;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(255, 209, 102, 0.35) 100%);
+}
+
+.tint.frost.frenzy {
+  background:
+    radial-gradient(ellipse at top left, rgba(127, 216, 255, 0.3), transparent 55%),
+    radial-gradient(ellipse at bottom right, rgba(255, 209, 102, 0.3), transparent 55%);
+}
+
+@keyframes tint-pulse {
+  to {
+    filter: brightness(1.35);
+  }
 }
 
 .stack {
@@ -332,6 +387,7 @@ body[data-input="hands"] #stage {
 }
 
 .status {
+  z-index: 6;
   position: fixed;
   left: 50%;
   bottom: max(1.25rem, env(safe-area-inset-bottom));
@@ -597,6 +653,12 @@ body[data-input="pointer"] [data-setting="skeleton"] {
 
 @media (prefers-reduced-motion: reduce) {
   .timer.urgent {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tint {
     animation: none;
   }
 }
