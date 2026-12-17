@@ -1,0 +1,18 @@
+// Tunable constants. The world is always WORLD_HEIGHT units tall; its width
+// follows the screen's aspect ratio, so physics feel identical on any display.
+
+export const WORLD_HEIGHT = 1000;
+export const GRAVITY = 1650; // world units / s^2
+
+export const CLASSIC_LIVES = 3;
+
+export const BLADE = {
+  // How long (seconds) a point stays in the visible trail.
+  trailSeconds: 0.14,
+  // A swipe only cuts when it moves at least this fast (world units / s).
+  // Hands get a higher bar so a resting or drifting hand never slices.
+  minSliceSpeed: { pointer: 650, hand: 900 },
+};
+
+// Hits closer together than this (seconds of game time) form one combo.
+export const COMBO_WINDOW = 0.28;
