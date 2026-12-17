@@ -1,5 +1,6 @@
 import { TAU } from '../core/geometry.js';
 import { WORLD_HEIGHT } from '../config.js';
+import { HAND_CONNECTIONS, INDEX_TIP } from '../input/hand-tracker.js';
 import { drawBomb, drawCutFace, drawFruitBody } from './fruit-art.js';
 
 /**
@@ -38,11 +39,17 @@ export class Renderer {
     };
   }
 
-  render({ game, blades, time }) {
+  /**
+   * @param frame.camera  { video, opacity } to draw the webcam behind the game
+   * @param frame.hands   tracked hands (world units) for the overlay
+   * @param frame.skeleton draw the full landmark skeleton, not just fingertips
+   */
+  render({ game, blades, time, camera = null, hands = [], skeleton = false }) {
     const { ctx } = this;
     ctx.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, 0, 0);
 
     this.#background(ctx);
+    if (camera?.opacity > 0 && camera.video.readyState >= 2) this.#camera(ctx, camera);
 
     if (game) {
       for (const h of game.halves) this.#half(ctx, h);
@@ -50,6 +57,60 @@ export class Renderer {
     }
 
     for (const blade of blades) this.#trail(ctx, blade, time);
+    for (const hand of hands) this.#hand(ctx, hand, skeleton);
+  }
+
+  /** Mirrored, cover-fitted webcam feed, matching landmarkToWorld(). */
+  #camera(ctx, { video, opacity }) {
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    const s = Math.max(this.width / vw, this.height / vh);
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.translate(this.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, (this.width - vw * s) / 2, (this.height - vh * s) / 2, vw * s, vh * s);
+    ctx.restore();
+
+    // Tint so the feed sits behind the game instead of competing with it.
+    ctx.fillStyle = 'rgba(7,6,15,0.45)';
+    ctx.fillRect(0, 0, this.width, this.height);
+  }
+
+  #hand(ctx, hand, skeleton) {
+    ctx.save();
+    if (skeleton) {
+      ctx.strokeStyle = 'rgba(125,249,255,0.55)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (const [a, b] of HAND_CONNECTIONS) {
+        ctx.moveTo(hand.landmarks[a].x, hand.landmarks[a].y);
+        ctx.lineTo(hand.landmarks[b].x, hand.landmarks[b].y);
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      for (const p of hand.landmarks) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4, 0, TAU);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255,61,127,0.9)';
+      ctx.beginPath();
+      ctx.arc(hand.landmarks[INDEX_TIP].x, hand.landmarks[INDEX_TIP].y, 7, 0, TAU);
+      ctx.fill();
+    }
+
+    // Smoothed fingertip: this is the point that actually cuts.
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(hand.tip.x, hand.tip.y, 14, 0, TAU);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(125,249,255,0.9)';
+    ctx.beginPath();
+    ctx.arc(hand.tip.x, hand.tip.y, 5, 0, TAU);
+    ctx.fill();
+    ctx.restore();
   }
 
   #background(ctx) {
