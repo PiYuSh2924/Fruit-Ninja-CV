@@ -4,7 +4,9 @@ import { TAU } from '../core/geometry.js';
 // handles translation and rotation.
 
 /** The whole, uncut fruit skin. */
-export function drawFruitBody(ctx, def, r) {
+export function drawFruitBody(ctx, def, r, time = 0, glow = true) {
+  if (def.glow && glow) drawGlow(ctx, def.glow, r, time);
+
   const body = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.08, 0, 0, r * 1.05);
   body.addColorStop(0, def.skin[0]);
   body.addColorStop(1, def.skin[1]);
@@ -18,6 +20,8 @@ export function drawFruitBody(ctx, def, r) {
   if (def.stripes) drawStripes(ctx, r);
   if (def.scales) drawScales(ctx, def, r);
   if (def.pores) drawPores(ctx, r);
+  if (def.frost) drawFrost(ctx, r);
+  if (def.star) drawStar(ctx, r * 0.55, 'rgba(255,255,255,0.75)');
   ctx.restore();
 
   // Rim light on the shadow side and a glossy highlight on the lit side.
@@ -154,6 +158,56 @@ export function drawBomb(ctx, r, time) {
   ctx.fillStyle = spark;
   ctx.beginPath();
   ctx.arc(r * 0.5, -r * 1.4, sparkR * 2, 0, TAU);
+  ctx.fill();
+}
+
+function drawGlow(ctx, color, r, time) {
+  const pulse = 0.75 + 0.25 * Math.sin(time * 6);
+  const g = ctx.createRadialGradient(0, 0, r * 0.7, 0, 0, r * 1.9 * pulse);
+  g.addColorStop(0, color);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.save();
+  ctx.globalAlpha = 0.8;
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 1.9, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawFrost(ctx, r) {
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = r * 0.06;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU;
+    const ex = Math.cos(a) * r * 0.62;
+    const ey = Math.sin(a) * r * 0.62;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(ex, ey);
+    // Little side branches make it read as a snowflake.
+    for (const side of [-1, 1]) {
+      const bx = Math.cos(a) * r * 0.4;
+      const by = Math.sin(a) * r * 0.4;
+      const ba = a + side * 0.7;
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx + Math.cos(ba) * r * 0.18, by + Math.sin(ba) * r * 0.18);
+    }
+    ctx.stroke();
+  }
+}
+
+/** Four-point sparkle. Also used by the effects layer. */
+export function drawStar(ctx, size, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU - Math.PI / 2;
+    const d = i % 2 === 0 ? size : size * 0.28;
+    ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+  }
+  ctx.closePath();
   ctx.fill();
 }
 

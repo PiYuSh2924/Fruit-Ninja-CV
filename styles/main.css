@@ -75,8 +75,36 @@ body {
   color: var(--ink);
 }
 
+.hud-center {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  padding-top: 0.4rem;
+}
+
+.effects {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.effect {
+  font: 800 0.8rem var(--font);
+  letter-spacing: 0.12em;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  background: rgba(7, 6, 15, 0.6);
+}
+
+.effect.frost {
+  color: #7fd8ff;
+}
+
+.effect.frenzy {
+  color: var(--gold);
+}
+
 .mult {
-  align-self: center;
   font: 900 1.6rem var(--display);
   color: var(--gold);
   text-shadow: 0 0 18px rgba(255, 209, 102, 0.6);

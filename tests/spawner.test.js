@@ -59,3 +59,19 @@ test('difficulty ramps up and then holds', () => {
   assert.ok(late.bombChance > start.bombChance);
   assert.deepEqual(difficultyAt(500), late);
 });
+
+test('power-ups appear occasionally and can be switched off', () => {
+  const rng = createRng(11);
+  let specials = 0;
+  let total = 0;
+  for (let i = 0; i < 2000; i++) {
+    for (const s of planWave(rng, { elapsed: 60, width: W, height: H })) {
+      total++;
+      if (s.def.effect) specials++;
+    }
+    const off = planWave(rng, { elapsed: 60, width: W, height: H, specials: false });
+    assert.ok(off.every((s) => !s.def.effect));
+  }
+  const rate = specials / total;
+  assert.ok(rate > 0.01 && rate < 0.08, `rate ${rate}`);
+});

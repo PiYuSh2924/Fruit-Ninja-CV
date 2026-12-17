@@ -1,6 +1,6 @@
 import { GRAVITY } from '../config.js';
 import { clamp, lerp } from '../core/geometry.js';
-import { FRUITS, BOMB } from './fruit-types.js';
+import { BOMB, FRUITS, SPECIALS } from './fruit-types.js';
 
 /**
  * Difficulty curve. Ramps over the first two minutes, then holds, so a strong
@@ -12,6 +12,7 @@ export function difficultyAt(elapsed) {
     waveInterval: lerp(1.7, 0.85, t),
     maxWave: Math.round(lerp(2, 6, t)),
     bombChance: lerp(0.07, 0.2, t),
+    specialChance: 0.04,
     stagger: lerp(0.32, 0.16, t),
   };
 }
@@ -35,9 +36,9 @@ const PATTERNS = ['scatter', 'scatter', 'stagger', 'fan'];
  * same RNG seed always produces the same wave.
  *
  * @param rng      from createRng()
- * @param options  { elapsed, width, height, bombs = true }
+ * @param options  { elapsed, width, height, bombs = true, specials = true }
  */
-export function planWave(rng, { elapsed, width, height, bombs = true }) {
+export function planWave(rng, { elapsed, width, height, bombs = true, specials = true }) {
   const diff = difficultyAt(elapsed);
   const count = rng.int(1, diff.maxWave);
   const pattern = count === 1 ? 'scatter' : rng.pick(PATTERNS);
@@ -48,7 +49,8 @@ export function planWave(rng, { elapsed, width, height, bombs = true }) {
 
   for (let i = 0; i < count; i++) {
     const isBomb = bombs && i > 0 && rng.chance(diff.bombChance);
-    const def = isBomb ? BOMB : rng.pick(FRUITS);
+    const isSpecial = !isBomb && specials && rng.chance(diff.specialChance);
+    const def = isBomb ? BOMB : isSpecial ? rng.pick(SPECIALS) : rng.pick(FRUITS);
     const r = def.radius;
 
     const x0 = pattern === 'fan'

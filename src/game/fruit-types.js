@@ -40,4 +40,20 @@ export const FRUITS = [
   },
 ];
 
+// Power-ups. They are rarer, glow, and trigger an effect when cut.
+export const SPECIALS = [
+  {
+    id: 'frost', radius: 40, points: 25, effect: 'slowmo', label: 'FROST',
+    skin: ['#e6fbff', '#2b7bff'], flesh: '#eafcff', rind: '#ffffff', juice: '#a8ecff',
+    detail: 'segments', glow: '#7fd8ff', frost: true,
+  },
+  {
+    id: 'frenzy', radius: 40, points: 25, effect: 'frenzy', label: 'FRENZY x2',
+    skin: ['#fff3b0', '#e0a100'], flesh: '#fff0a6', rind: '#fffbe6', juice: '#ffd23f',
+    detail: 'segments', glow: '#ffd166', star: true,
+  },
+];
+
+export const EFFECT_SECONDS = { slowmo: 4, frenzy: 6 };
+
 export const BOMB = { id: 'bomb', radius: 40 };

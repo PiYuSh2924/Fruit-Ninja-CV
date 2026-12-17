@@ -99,3 +99,38 @@ test('combo tracker groups hits inside the window', () => {
   assert.equal(combo.poll(0.5).count, 3);
   assert.equal(combo.poll(0.6), null, 'already reported');
 });
+
+test('cutting a frost fruit slows the world for a few seconds of real time', async () => {
+  const { SPECIALS, EFFECT_SECONDS } = await import('../src/game/fruit-types.js');
+  const { game, events } = newGame();
+  const frost = SPECIALS.find((d) => d.effect === 'slowmo');
+  place(game, 'fruit', 500, 500, frost);
+  game.slice(swipe(400, 500, 600, 500));
+  assert.ok(events.some((e) => e.type === 'special' && e.payload.effect === 'slowmo'));
+  assert.ok(game.timeScale < 1);
+  const before = game.elapsed;
+  game.update(1);
+  assert.ok(game.elapsed - before < 0.5, 'game time runs slower than real time');
+  game.update(EFFECT_SECONDS.slowmo);
+  assert.equal(game.timeScale, 1);
+});
+
+test('frenzy doubles points', async () => {
+  const { SPECIALS } = await import('../src/game/fruit-types.js');
+  const { game } = newGame();
+  place(game, 'fruit', 500, 500, SPECIALS.find((d) => d.effect === 'frenzy'));
+  game.slice(swipe(400, 500, 600, 500));
+  const after = game.score;
+  place(game, 'fruit', 500, 300);
+  game.slice(swipe(400, 300, 600, 300));
+  assert.equal(game.score - after, FRUITS[0].points * 2);
+});
+
+test('letting a power-up fall costs nothing', async () => {
+  const { SPECIALS } = await import('../src/game/fruit-types.js');
+  const { game } = newGame();
+  const p = place(game, 'fruit', 500, 1100, SPECIALS[0]);
+  p.vy = 100;
+  game.update(0.016);
+  assert.equal(game.lives, 3);
+});

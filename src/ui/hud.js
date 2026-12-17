@@ -9,6 +9,7 @@ export class Hud {
     this.bestEl = root.querySelector('[data-hud="best"]');
     this.livesEl = root.querySelector('[data-hud="lives"]');
     this.multEl = root.querySelector('[data-hud="mult"]');
+    this.effectsEl = root.querySelector('[data-hud="effects"]');
     this.last = {};
   }
 
@@ -24,6 +25,19 @@ export class Hud {
       this.multEl.textContent = `x${v}`;
       this.multEl.dataset.level = v;
       this.multEl.hidden = v === 1;
+    });
+    const fx = game.effects;
+    const effects = [fx.slowmo > 0 ? `FROST ${Math.ceil(fx.slowmo)}` : '', fx.frenzy > 0 ? `FRENZY ${Math.ceil(fx.frenzy)}` : '']
+      .filter(Boolean)
+      .join('|');
+    this.#set('effects', effects, (v) => {
+      this.effectsEl.innerHTML = '';
+      for (const label of v ? v.split('|') : []) {
+        const pill = document.createElement('span');
+        pill.className = `effect ${label.startsWith('FROST') ? 'frost' : 'frenzy'}`;
+        pill.textContent = label;
+        this.effectsEl.append(pill);
+      }
     });
     this.#set('lives', game.lives, (v) => {
       if (!Number.isFinite(v)) {

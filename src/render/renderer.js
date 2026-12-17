@@ -44,20 +44,49 @@ export class Renderer {
    * @param frame.hands   tracked hands (world units) for the overlay
    * @param frame.skeleton draw the full landmark skeleton, not just fingertips
    */
-  render({ game, blades, time, camera = null, hands = [], skeleton = false }) {
+  render({ game, blades, time, camera = null, hands = [], skeleton = false, fx = null }) {
     const { ctx } = this;
-    ctx.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, 0, 0);
+    const base = this.dpr * this.scale;
+    ctx.setTransform(base, 0, 0, base, 0, 0);
 
     this.#background(ctx);
     if (camera?.opacity > 0 && camera.video.readyState >= 2) this.#camera(ctx, camera);
 
+    // Everything in the world shakes; the HUD-like overlays below do not.
+    const shake = fx ? fx.shakeOffset(time) : { x: 0, y: 0 };
+    ctx.setTransform(base, 0, 0, base, shake.x * base, shake.y * base);
+
+    fx?.drawBack(ctx);
     if (game) {
       for (const h of game.halves) this.#half(ctx, h);
       for (const t of game.throwables) this.#throwable(ctx, t, time);
     }
+    fx?.drawFront(ctx);
 
+    ctx.setTransform(base, 0, 0, base, 0, 0);
     for (const blade of blades) this.#trail(ctx, blade, time);
     for (const hand of hands) this.#hand(ctx, hand, skeleton);
+    if (game) this.#effectTint(ctx, game, time);
+    fx?.drawFlash(ctx, this.width, this.height);
+  }
+
+  /** Coloured edge glow while a power-up is active. */
+  #effectTint(ctx, game, time) {
+    const { slowmo, frenzy } = game.effects;
+    const tints = [];
+    if (slowmo > 0) tints.push(['127,216,255', Math.min(1, slowmo / 0.5)]);
+    if (frenzy > 0) tints.push(['255,209,102', Math.min(1, frenzy / 0.5)]);
+    for (const [rgb, fade] of tints) {
+      const pulse = 0.8 + 0.2 * Math.sin(time * 5);
+      const g = ctx.createRadialGradient(
+        this.width / 2, this.height / 2, this.height * 0.45,
+        this.width / 2, this.height / 2, Math.max(this.width, this.height) * 0.75,
+      );
+      g.addColorStop(0, `rgba(${rgb},0)`);
+      g.addColorStop(1, `rgba(${rgb},${0.35 * fade * pulse})`);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, this.width, this.height);
+    }
   }
 
   /** Mirrored, cover-fitted webcam feed, matching landmarkToWorld(). */
@@ -149,7 +178,7 @@ export class Renderer {
     this.#shadow(ctx, t.r);
     ctx.rotate(t.rot);
     if (t.kind === 'bomb') drawBomb(ctx, t.r, time);
-    else drawFruitBody(ctx, t.def, t.r);
+    else drawFruitBody(ctx, t.def, t.r, time);
     ctx.restore();
   }
 
@@ -164,7 +193,7 @@ export class Renderer {
     else ctx.rect(-h.r - 4, -h.r - 4, h.r * 2 + 8, h.r + 4);
     ctx.clip();
     ctx.rotate(h.skinRot);
-    drawFruitBody(ctx, h.def, h.r);
+    drawFruitBody(ctx, h.def, h.r, 0, false);
     ctx.restore();
 
     drawCutFace(ctx, h.def, h.r);

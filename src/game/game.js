@@ -2,6 +2,7 @@ import { CLASSIC_LIVES } from '../config.js';
 import { angleOf, segmentIntersectsCircle } from '../core/geometry.js';
 import { createRng } from '../core/rng.js';
 import { createThrowable, splitIntoHalves, stepBody } from './entities.js';
+import { EFFECT_SECONDS } from './fruit-types.js';
 import { ComboTracker, comboBonus, multiplierFor } from './scoring.js';
 import { difficultyAt, planWave } from './spawner.js';
 
@@ -14,8 +15,12 @@ import { difficultyAt, planWave } from './spawner.js';
  *   classic  – 3 lives, a dropped fruit costs a life, a bomb ends the run
  *   attract  – menu background: no score, no lives, no bombs
  *
+ * Power-ups (special fruit):
+ *   slowmo   – the world runs at 45% speed for a few seconds
+ *   frenzy   – points are doubled for a few seconds
+ *
  * Events (via `emit(type, payload)`):
- *   launch, slice, combo, miss, bomb, gameover
+ *   launch, slice, combo, special, miss, bomb, gameover
  */
 export class Game {
   constructor({ mode = 'classic', width, height, rng = createRng(), emit = () => {} }) {
@@ -36,13 +41,20 @@ export class Game {
     this.queue = [];
     this.spawnTimer = mode === 'attract' ? 0.3 : 0.9;
 
+    this.effects = { slowmo: 0, frenzy: 0 };
+
     this.combo = new ComboTracker();
     this.streak = 0;
     this.stats = { sliced: 0, missed: 0, bestCombo: 0, bestStreak: 0 };
   }
 
   get multiplier() {
-    return multiplierFor(this.streak);
+    return multiplierFor(this.streak) * (this.effects.frenzy > 0 ? 2 : 1);
+  }
+
+  /** Simulation speed. Effects tick in real time, so slow-mo lasts its full duration. */
+  get timeScale() {
+    return this.effects.slowmo > 0 ? 0.45 : 1;
   }
 
   resize(width, height) {
@@ -50,7 +62,11 @@ export class Game {
     this.height = height;
   }
 
-  update(dt) {
+  /** Advance by `realDt` seconds of wall-clock time. */
+  update(realDt) {
+    for (const key in this.effects) this.effects[key] = Math.max(0, this.effects[key] - realDt);
+    const dt = realDt * this.timeScale;
+
     if (!this.over) {
       this.elapsed += dt;
       this.#spawn(dt);
@@ -93,6 +109,7 @@ export class Game {
         width: this.width,
         height: this.height,
         bombs: this.mode !== 'attract',
+        specials: this.mode !== 'attract',
       });
       this.queue.push(...wave);
       const lastDelay = Math.max(...wave.map((s) => s.delay));
@@ -127,6 +144,12 @@ export class Game {
     const points = fruit.def.points * this.multiplier;
     this.score += points;
     this.emit('slice', { fruit, angle, points, multiplier: this.multiplier });
+
+    const effect = fruit.def.effect;
+    if (effect) {
+      this.effects[effect] = EFFECT_SECONDS[effect];
+      this.emit('special', { fruit, effect, label: fruit.def.label });
+    }
   }
 
   #awardCombo({ count, x, y }) {
@@ -149,7 +172,8 @@ export class Game {
     const kept = [];
     for (const t of this.throwables) {
       if (t.vy > 0 && t.y - t.r > floor + 20) {
-        if (t.kind === 'fruit') this.#miss(t);
+        // Power-ups are a bonus: letting one fall is not punished.
+        if (t.kind === 'fruit' && !t.def.effect) this.#miss(t);
       } else {
         kept.push(t);
       }

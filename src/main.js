@@ -5,6 +5,7 @@ import { Game } from './game/game.js';
 import { Blade } from './input/blade.js';
 import { HandTracker } from './input/hand-tracker.js';
 import { PointerInput } from './input/pointer.js';
+import { Fx } from './render/fx.js';
 import { Renderer } from './render/renderer.js';
 import { bestScore, submitScore } from './storage.js';
 import { DwellCursor } from './ui/dwell.js';
@@ -14,6 +15,7 @@ const $ = (sel) => document.querySelector(sel);
 
 const canvas = $('#stage');
 const renderer = new Renderer(canvas);
+const fx = new Fx();
 let world = renderer.resize();
 
 // ---------- Input ----------
@@ -93,6 +95,7 @@ async function startRun(mode, withInput = inputMode) {
   document.body.dataset.input = inputMode;
   phase = 'playing';
   game = createGame(mode);
+  fx.reset();
   best = bestScore(mode);
   show(null);
 }
@@ -100,10 +103,12 @@ async function startRun(mode, withInput = inputMode) {
 function backToMenu() {
   phase = 'menu';
   game = createGame('attract');
+  fx.reset();
   show('menu');
 }
 
 function onGameEvent(type, payload) {
+  fx.onEvent(type, payload);
   if (type === 'gameover') {
     const isBest = submitScore(game.mode, payload.score);
     phase = 'ending';
@@ -168,6 +173,7 @@ startLoop((dt, now) => {
     game.slice(blade.takeSegments());
   }
   game.update(dt);
+  fx.update(dt * game.timeScale);
 
   // Hands drive the menus through hover-to-press.
   const menuOpen = phase === 'menu' || phase === 'results';
@@ -192,6 +198,7 @@ startLoop((dt, now) => {
     camera: tracker.ready ? { video: tracker.video, opacity: view.cameraFeed ? 0.35 : 0 } : null,
     hands,
     skeleton: view.skeleton,
+    fx,
   });
 });
 
