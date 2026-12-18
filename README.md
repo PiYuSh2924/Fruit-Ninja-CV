@@ -5,9 +5,9 @@
 **A browser arcade game you play with your bare hands.**
 Your webcam tracks 21 points on each hand in real time, and your index finger becomes the blade.
 
-[![Play now](https://img.shields.io/badge/▶_Play_now-in_your_browser-7df9ff?style=for-the-badge&labelColor=07060f)](https://piyush2924.github.io/Fruit-Ninja-CV/)
+[![Play now](https://img.shields.io/badge/▶_Play_now-in_your_browser-7df9ff?style=for-the-badge&labelColor=07060f)](https://piyush2924.github.io/reflex-blade/)
 
-[![CI](https://github.com/PiYuSh2924/Fruit-Ninja-CV/actions/workflows/ci.yml/badge.svg)](https://github.com/PiYuSh2924/Fruit-Ninja-CV/actions/workflows/ci.yml)
+[![CI](https://github.com/PiYuSh2924/reflex-blade/actions/workflows/ci.yml/badge.svg)](https://github.com/PiYuSh2924/reflex-blade/actions/workflows/ci.yml)
 ![Dependencies](https://img.shields.io/badge/runtime_deps-0-brightgreen)
 ![Assets](https://img.shields.io/badge/image_%26_audio_files-0-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -73,8 +73,8 @@ A few problems worth solving properly:
 Any static file server works. The camera needs `localhost` or HTTPS.
 
 ```bash
-git clone https://github.com/PiYuSh2924/Fruit-Ninja-CV.git
-cd Fruit-Ninja-CV
+git clone https://github.com/PiYuSh2924/reflex-blade.git
+cd reflex-blade
 npm start            # serves on http://localhost:5173
 # or: python -m http.server 5173
 ```
