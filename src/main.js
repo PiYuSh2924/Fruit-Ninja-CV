@@ -6,9 +6,11 @@ import { Game } from './game/game.js';
 import { Blade } from './input/blade.js';
 import { HandTracker } from './input/hand-tracker.js';
 import { PointerInput } from './input/pointer.js';
+import { Leaderboard } from './leaderboard/leaderboard.js';
 import { Fx } from './render/fx.js';
 import { Renderer } from './render/renderer.js';
 import { bestScore, load, save, submitScore } from './storage.js';
+import { BoardView } from './ui/board.js';
 import { DwellCursor } from './ui/dwell.js';
 import { Hud } from './ui/hud.js';
 
@@ -29,7 +31,7 @@ const settings = {
 function saveSettings() {
   save('settings', settings);
   document.body.dataset.input = settings.input;
-  for (const seg of $$('.seg')) seg.setAttribute('aria-checked', String(seg.dataset.input === settings.input));
+  for (const seg of $$('.seg[data-input]')) seg.setAttribute('aria-checked', String(seg.dataset.input === settings.input));
   for (const tool of $$('[data-setting]')) tool.setAttribute('aria-pressed', String(Boolean(settings[tool.dataset.setting])));
   sfx.setMuted(!settings.sound);
 }
@@ -74,7 +76,9 @@ async function enableHands() {
 // ---------- UI helpers ----------
 
 const hud = new Hud($('#hud'));
-const screens = { menu: $('#menu'), paused: $('#paused'), gameover: $('#gameover') };
+const leaderboard = new Leaderboard();
+const boardView = new BoardView($('#board'));
+const screens = { menu: $('#menu'), board: $('#board'), paused: $('#paused'), gameover: $('#gameover') };
 const statusEl = $('#status');
 const pauseTool = $('[data-tool="pause"]');
 let statusTimer = 0;
@@ -92,6 +96,32 @@ function show(name) {
   hud.show(name === null || name === 'paused');
   pauseTool.hidden = name !== null;
   if (name === 'menu') refreshBests();
+}
+
+function openBoard(mode) {
+  show('board');
+  boardView.show(mode, async () => {
+    // Push this device's best first, so scores made offline appear too.
+    await leaderboard.submit(mode, bestScore(mode));
+    return leaderboard.top(mode, bestScore(mode));
+  });
+}
+
+async function shareGame() {
+  const url = location.origin + location.pathname;
+  const top = Math.max(bestScore('classic'), bestScore('blitz'));
+  const text = top > 0 ? `I scored ${top} in Reflex Blade. Beat that!` : 'Slice fruit with your bare hands in Reflex Blade.';
+  try {
+    if (navigator.share) await navigator.share({ title: 'Reflex Blade', text, url });
+    else {
+      await navigator.clipboard.writeText(url);
+      setStatus('Link copied. Send it to anyone; it runs in their browser.', 'ok', 3500);
+    }
+  } catch (err) {
+    // Closing the share sheet is not an error. Anything else (a hover-press
+    // carries no user gesture, for instance) falls back to showing the link.
+    if (err?.name !== 'AbortError') setStatus(`Share this link: ${url}`, 'ok', 8000);
+  }
 }
 
 function refreshBests() {
@@ -176,6 +206,7 @@ function onGameEvent(type, payload) {
       break;
     case 'gameover': {
       const isBest = submitScore(game.mode, payload.score);
+      leaderboard.submit(game.mode, bestScore(game.mode));
       phase = 'ending';
       setTimeout(() => sfx.gameOver(), payload.reason === 'bomb' ? 700 : 0);
       // Let the final cut or explosion play out before the results card.
@@ -221,6 +252,12 @@ document.addEventListener('click', (e) => {
       break;
     case 'replay':
       startRun(lastMode);
+      break;
+    case 'board':
+      openBoard(el.dataset.boardMode ?? lastMode);
+      break;
+    case 'share':
+      shareGame();
       break;
     case 'menu':
       backToMenu();
@@ -325,4 +362,5 @@ startLoop((dt, now) => {
 });
 
 saveSettings();
+$('#device-name').textContent = leaderboard.device.name;
 show('menu');

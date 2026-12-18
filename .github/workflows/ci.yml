@@ -39,7 +39,9 @@ jobs:
       - name: Collect site files
         run: |
           mkdir -p _site
+          mkdir -p _site/docs
           cp -r index.html src styles assets _site/
+          cp docs/screenshot.png _site/docs/ # link preview image
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

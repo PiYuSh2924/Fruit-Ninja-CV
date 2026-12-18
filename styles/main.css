@@ -168,6 +168,8 @@ body {
 .panel {
   pointer-events: auto;
   width: min(440px, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
   padding: 2rem 2rem 1.75rem;
   text-align: center;
   background: var(--panel);
@@ -661,4 +663,57 @@ body[data-input="pointer"] [data-setting="skeleton"] {
   .tint {
     animation: none;
   }
+}
+
+/* ---------- Leaderboard ---------- */
+
+.row.compact {
+  margin-top: 0.9rem;
+}
+
+.row.compact .btn {
+  padding: 0.6rem 1.2rem;
+  font-size: 0.9rem;
+}
+
+.hint b {
+  color: var(--accent);
+}
+
+.board-tabs {
+  margin-top: 1rem;
+}
+
+.board-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.board-rows li {
+  display: grid;
+  grid-template-columns: 2rem 1fr auto;
+  gap: 0.6rem;
+  align-items: baseline;
+  padding: 0.45rem 0.8rem;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  text-align: left;
+}
+
+.board-rows .rank {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.board-rows .points {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-rows .you {
+  outline: 1px solid var(--accent);
+  background: rgba(125, 249, 255, 0.1);
 }

@@ -25,9 +25,11 @@ Your webcam tracks 21 points on each hand in real time, and your index finger be
 - **Hands-free control.** MediaPipe's hand landmark model runs locally, on the GPU through WebGL. Play with one or both hands, each with its own blade. Menus work by hovering a fingertip over a button, so you never need to touch the mouse.
 - **Feels like a real game.** Combos, a streak multiplier up to x4, two power-ups (Frost slows time, Frenzy doubles points), juice particles, screen shake and a synthesized soundtrack of slices, splats and explosions.
 - **Two modes.** *Classic*: 3 lives, and a bomb ends the run. *Blitz*: 60 seconds of nonstop fruit, where each bomb costs 5 seconds.
-- **Private by design.** Video frames never leave your device. Nothing is uploaded and nothing is tracked.
+- **Private by design.** Video frames never leave your device. The leaderboard stores only a random ID, a random name, the mode, the score and a timestamp: no location, no device details.
+- **Leaderboard.** Every device gets a random name such as *Swift Mango 482* and one best score per mode.
+- **Share a link, not an installer.** The game runs in any modern desktop or mobile browser.
 - **Works everywhere.** No webcam? Mouse, touch and pen work too, and touch devices default to them.
-- **Zero build step, zero runtime dependencies.** Plain ES modules you can read in an afternoon, with 31 unit tests.
+- **Zero build step, zero runtime dependencies.** Plain ES modules you can read in an afternoon, with 42 unit tests.
 
 ## How it works
 
@@ -77,6 +79,16 @@ npm start            # serves on http://localhost:5173
 # or: python -m http.server 5173
 ```
 
+## Leaderboard setup
+
+Without a backend, the board shows only the current device. To share scores between devices:
+
+1. Create a free project on [Supabase](https://supabase.com).
+2. Paste [`supabase/schema.sql`](supabase/schema.sql) into the SQL editor and run it.
+3. Put the project URL and the *publishable* key into `LEADERBOARD` in `src/config.js`.
+
+The table is closed to browsers; the key can only call `submit_score` and `top_scores`. Scores are computed in the player's browser, so a determined cheater can still submit a fake one. The database limits that to one row per ID, a capped score and generated-looking names.
+
 ## Tests
 
 ```bash
@@ -96,7 +108,9 @@ src/
 ├── input/               # Blade, pointer input, MediaPipe hand tracker
 ├── render/              # canvas renderer, procedural fruit art, effects
 ├── audio/               # Web Audio synthesizer
-└── ui/                  # HUD, hover-to-press cursor
+├── leaderboard/         # random device identity, score API client
+└── ui/                  # HUD, leaderboard panel, hover-to-press cursor
+supabase/schema.sql      # leaderboard table and its two functions
 tests/                   # node:test suites
 ```
 

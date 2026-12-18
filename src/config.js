@@ -23,3 +23,8 @@ export const BLADE = {
 
 // Hits closer together than this (seconds of game time) form one combo.
 export const COMBO_WINDOW = 0.28;
+
+// Shared leaderboard (see supabase/schema.sql). Leave empty to keep scores on
+// the device. The key is Supabase's publishable key, which is meant to be
+// public; the database only exposes two functions to it.
+export const LEADERBOARD = { url: '', key: '' };

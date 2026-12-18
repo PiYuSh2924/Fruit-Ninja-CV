@@ -8,6 +8,12 @@
       name="description"
       content="A browser arcade game controlled by real-time hand tracking. Your index finger is the blade."
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Reflex Blade: slice with your hands" />
+    <meta property="og:description" content="Your webcam turns your index finger into a blade. Free, in the browser, nothing to install." />
+    <meta property="og:url" content="https://piyush2924.github.io/reflex-blade/" />
+    <meta property="og:image" content="https://piyush2924.github.io/reflex-blade/docs/screenshot.png" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#07060f" />
     <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="styles/main.css" />
@@ -59,11 +65,32 @@
           </button>
         </div>
 
+        <div class="row compact">
+          <button class="btn" data-action="board">Leaderboard</button>
+          <button class="btn" data-action="share">Share</button>
+        </div>
+
+        <p class="hint">Playing as <b id="device-name"></b></p>
         <p class="hint" data-show-for="hands">
           Point with your index finger. Hover a button to press it.
           Tracking runs in your browser; video never leaves this device.
         </p>
         <p class="hint" data-show-for="pointer">Press and drag to slice. Try it on the fruit behind this card.</p>
+      </div>
+    </section>
+
+    <section id="board" class="overlay" hidden>
+      <div class="panel">
+        <p class="eyebrow">Leaderboard</p>
+        <div class="segmented board-tabs" role="radiogroup" aria-label="Game mode">
+          <button class="seg" role="radio" data-action="board" data-board-mode="classic">Classic</button>
+          <button class="seg" role="radio" data-action="board" data-board-mode="blitz">Blitz</button>
+        </div>
+        <ol class="board-rows" data-board="rows"></ol>
+        <p class="hint" data-board="note" aria-live="polite"></p>
+        <div class="row">
+          <button class="btn primary" data-action="menu">Menu</button>
+        </div>
       </div>
     </section>
 
@@ -90,6 +117,7 @@
         </dl>
         <div class="row">
           <button class="btn primary" data-action="replay">Play again</button>
+          <button class="btn" data-action="board">Leaderboard</button>
           <button class="btn" data-action="menu">Menu</button>
         </div>
       </div>
