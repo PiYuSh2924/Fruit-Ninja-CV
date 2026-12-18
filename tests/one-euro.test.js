@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { OneEuroFilter } from '../src/core/one-euro.js';
-import { landmarkToWorld } from '../src/input/hand-tracker.js';
+import { landmarkToWorld, matchHands } from '../src/input/hand-tracker.js';
 
 test('first sample passes through unchanged', () => {
   const f = new OneEuroFilter();
@@ -40,11 +40,29 @@ test('landmarks are mirrored and cover-fitted to the world', () => {
   const centre = landmarkToWorld({ x: 0.5, y: 0.5 }, video, world);
   assert.deepEqual(centre, { x: 800, y: 500 });
   // Camera-left appears on screen-right, as in a mirror.
-  const left = landmarkToWorld({ x: 0.3, y: 0.5 }, video, world, 1);
+  const left = landmarkToWorld({ x: 0.3, y: 0.5 }, video, world);
   assert.ok(left.x > 800);
-  // Reach amplification never maps outside the world.
-  const corner = landmarkToWorld({ x: 0, y: 0 }, video, world, 2);
+  // Parts of the image cropped by the cover fit never map outside the world.
+  const corner = landmarkToWorld({ x: 0, y: 0 }, video, world);
   assert.deepEqual(corner, { x: 1600, y: 0 });
+});
+
+test('a landmark sits exactly on the same spot of the cover-fitted video', () => {
+  // 4:3 camera on a 16:10 world: scaled by 2.5, so 100 units crop off top and bottom.
+  const p = landmarkToWorld({ x: 0.1, y: 0.2 }, { width: 640, height: 480 }, { width: 1600, height: 1000 });
+  assert.ok(Math.abs(p.x - 1440) < 1e-9);
+  assert.ok(Math.abs(p.y - 140) < 1e-9);
+});
+
+test('hands keep their id when the detection order swaps', () => {
+  const previous = [{ id: 0, x: 200, y: 500 }, { id: 1, x: 1400, y: 500 }];
+  assert.deepEqual(matchHands(previous, [{ x: 1350, y: 480 }, { x: 260, y: 520 }]), [1, 0]);
+});
+
+test('a hand that appears far away gets an unused id', () => {
+  const previous = [{ id: 0, x: 100, y: 500 }];
+  assert.deepEqual(matchHands(previous, [{ x: 1500, y: 500 }]), [1]);
+  assert.deepEqual(matchHands([], [{ x: 0, y: 0 }, { x: 900, y: 0 }]), [0, 1]);
 });
 
 test('prediction leads a moving point and is capped', async () => {

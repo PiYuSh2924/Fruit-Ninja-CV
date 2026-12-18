@@ -1,4 +1,4 @@
-import { clamp } from '../core/geometry.js';
+import { clamp, distance } from '../core/geometry.js';
 import { OneEuroFilter2D } from '../core/one-euro.js';
 
 // MediaPipe Tasks Vision, pinned so a CDN update can never break the game.
@@ -13,10 +13,14 @@ export const INDEX_TIP = 8;
 // unfiltered, so the blade no longer trails the finger.
 const FILTER = { minCutoff: 1.8, beta: 0.05, dCutoff: 1.2 };
 
-// The fingertip we see is already one camera frame plus one inference old.
-// Extrapolating by about that much cancels most of the perceived lag.
-const PREDICT_SECONDS = 0.035;
-const PREDICT_MAX = 70; // world units
+// A small lead hides inference time. It stays short on purpose: the camera
+// image behind the game is delayed too, so a long lead would push the cursor
+// visibly ahead of the finger the player is looking at.
+const PREDICT_SECONDS = 0.012;
+const PREDICT_MAX = 25; // world units
+
+// A detection further than this from a hand's last position is a new hand.
+const MAX_JUMP = 600; // world units per camera frame
 
 /** Landmark pairs that form the hand skeleton (for the debug overlay). */
 export const HAND_CONNECTIONS = [
@@ -30,23 +34,57 @@ export const HAND_CONNECTIONS = [
 /**
  * Maps a normalised landmark (0..1 in the camera frame) to world units.
  *
- * The camera image is "cover"-fitted to the screen and mirrored so the game
- * behaves like a mirror. `reach` > 1 expands movement around the centre, so
- * players can hit the screen edges without their hand leaving the camera's
- * field of view.
+ * The camera image is "cover"-fitted to the screen and mirrored, exactly like
+ * the CSS on the backdrop video, so a landmark lands on the finger the player
+ * sees. Any extra scaling here would make the cursor drift off the finger
+ * towards the screen edges.
  */
-export function landmarkToWorld(lm, video, world, reach = 1.25) {
+export function landmarkToWorld(lm, video, world) {
   const s = Math.max(world.width / video.width, world.height / video.height);
   const dw = video.width * s;
   const dh = video.height * s;
   const x = (world.width - dw) / 2 + (1 - lm.x) * dw;
   const y = (world.height - dh) / 2 + lm.y * dh;
-  const cx = world.width / 2;
-  const cy = world.height / 2;
-  return {
-    x: clamp(cx + (x - cx) * reach, 0, world.width),
-    y: clamp(cy + (y - cy) * reach, 0, world.height),
-  };
+  return { x: clamp(x, 0, world.width), y: clamp(y, 0, world.height) };
+}
+
+/**
+ * Gives each detected fingertip a stable id by matching it to the nearest
+ * fingertip of the previous frame. The model's own left/right label is no
+ * good as an id: it can flip mid-swipe, or name both hands the same.
+ *
+ * @param previous [{ id, x, y }] from the last frame
+ * @param tips     [{ x, y }] in this frame
+ * @returns one id per tip, in order
+ */
+export function matchHands(previous, tips, maxJump = MAX_JUMP) {
+  const pairs = [];
+  for (const p of previous) {
+    tips.forEach((tip, i) => {
+      const d = distance(p.x, p.y, tip.x, tip.y);
+      if (d <= maxJump) pairs.push({ id: p.id, i, d });
+    });
+  }
+  pairs.sort((a, b) => a.d - b.d);
+
+  const ids = new Array(tips.length).fill(null);
+  const taken = new Set();
+  for (const { id, i } of pairs) {
+    if (ids[i] !== null || taken.has(id)) continue;
+    ids[i] = id;
+    taken.add(id);
+  }
+
+  // New hands never reuse an id from the last frame, or their blade would
+  // draw (and cut) a line from wherever the old hand was.
+  for (const p of previous) taken.add(p.id);
+  let next = 0;
+  return ids.map((id) => {
+    if (id !== null) return id;
+    while (taken.has(next)) next++;
+    taken.add(next);
+    return next;
+  });
 }
 
 /**
@@ -68,6 +106,7 @@ export class HandTracker {
     this.error = null;
     this.hands = [];
     this.filters = new Map();
+    this.lastTips = []; // raw fingertips of the previous frame, for matching
     this.world = null;
     this.frame = 0;
     this.consumed = 0;
@@ -148,14 +187,16 @@ export class HandTracker {
     const now = t0 / 1000;
 
     const frame = { width: video.videoWidth, height: video.videoHeight };
-    const seen = new Set();
+    const tips = result.landmarks.map((landmarks) => landmarkToWorld(landmarks[INDEX_TIP], frame, world));
+    const ids = matchHands(this.lastTips, tips);
+    this.lastTips = tips.map((tip, i) => ({ id: ids[i], x: tip.x, y: tip.y }));
+
+    const seen = new Set(ids);
     this.hands = result.landmarks.map((landmarks, i) => {
-      const id = result.handedness?.[i]?.[0]?.categoryName ?? `hand${i}`;
-      seen.add(id);
+      const id = ids[i];
       if (!this.filters.has(id)) this.filters.set(id, new OneEuroFilter2D(FILTER));
       const filter = this.filters.get(id);
-      const raw = landmarkToWorld(landmarks[INDEX_TIP], frame, world);
-      filter.filter(raw.x, raw.y, now);
+      filter.filter(tips[i].x, tips[i].y, now);
       const predicted = filter.predict(PREDICT_SECONDS, PREDICT_MAX);
       return {
         id,

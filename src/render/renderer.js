@@ -1,4 +1,4 @@
-import { TAU } from '../core/geometry.js';
+import { TAU, clamp } from '../core/geometry.js';
 import { WORLD_HEIGHT } from '../config.js';
 import { HAND_CONNECTIONS, INDEX_TIP } from '../input/hand-tracker.js';
 import { drawBomb, drawCutFace, drawFruitBody } from './fruit-art.js';
@@ -6,6 +6,9 @@ import { drawBomb, drawCutFace, drawFruitBody } from './fruit-art.js';
 // Device-pixel ratio cap. Above 1.5 the canvas fills 78% more pixels per
 // frame for detail nobody can see mid-swipe, and fill rate is the bottleneck.
 const MAX_DPR = 1.5;
+
+// Thinner parts of a blade trail are drawn without a glow.
+const GLOW_MIN_WIDTH = 4;
 
 /**
  * Canvas renderer. Owns the world <-> screen mapping: the world is always
@@ -153,7 +156,16 @@ export class Renderer {
    * cost more than the rest of the scene combined.
    */
   #trail(ctx, blade, time) {
-    const pts = blade.points;
+    // Lifting the blade starts a new stroke; never join two with a line.
+    let from = 0;
+    for (let i = 1; i <= blade.points.length; i++) {
+      if (i < blade.points.length && !blade.points[i].start) continue;
+      this.#stroke(ctx, blade, blade.points.slice(from, i), time);
+      from = i;
+    }
+  }
+
+  #stroke(ctx, blade, pts, time) {
     const n = pts.length;
     if (n < 2) return;
 
@@ -167,14 +179,15 @@ export class Renderer {
       const dx = q.x - o.x;
       const dy = q.y - o.y;
       const len = Math.hypot(dx, dy) || 1;
-      const age = Math.min(1, (time - p.t) / blade.trailSeconds);
-      const w = 9 * (1 - age) * (i / (n - 1));
+      const age = clamp((time - p.t) / p.life, 0, 1);
+      // Pointed at the start, full width after a few points, thinning with age.
+      const w = 9 * (1 - age) * Math.min(1, i / Math.min(6, n - 1));
       widths.push(w);
       left.push(p.x - (dy / len) * w, p.y + (dx / len) * w);
       right.push(p.x + (dy / len) * w, p.y - (dx / len) * w);
     }
 
-    const color = blade.cutting ? blade.color : 'rgba(255,255,255,0.35)';
+    const color = blade.cutting || pts.some((p) => p.cut) ? blade.color : 'rgba(255,255,255,0.35)';
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
@@ -185,6 +198,7 @@ export class Renderer {
     for (const [spread, alpha] of [[4, 0.12], [2.2, 0.22]]) {
       ctx.globalAlpha = alpha;
       for (let i = 1; i < n; i++) {
+        if (widths[i] < GLOW_MIN_WIDTH) continue; // faded: the ribbon is enough
         ctx.lineWidth = widths[i] * spread + 1;
         ctx.beginPath();
         ctx.moveTo(pts[i - 1].x, pts[i - 1].y);

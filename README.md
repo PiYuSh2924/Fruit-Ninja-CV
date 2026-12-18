@@ -34,7 +34,7 @@ Your webcam tracks 21 points on each hand in real time, and your index finger be
 ```mermaid
 flowchart LR
     A[Webcam frame] --> B[MediaPipe<br/>HandLandmarker]
-    B -->|21 landmarks per hand| C[Index fingertip<br/>mirror + cover-fit + reach]
+    B -->|21 landmarks per hand| C[Index fingertip<br/>mirror + cover-fit]
     C --> D[One Euro filter]
     D --> E[Blade<br/>trail + speed gate]
     P[Mouse / touch / pen] --> E
@@ -49,7 +49,8 @@ A few problems worth solving properly:
 | Problem | Approach |
 | --- | --- |
 | Raw landmarks jitter by a few pixels, but naive smoothing adds lag that ruins fast swipes. | A [One Euro filter](https://gery.casiez.net/1euro/) per fingertip: heavy smoothing when the finger is still, almost none when it moves fast. |
-| Reaching the screen edges means your hand leaves the camera frame. | The camera image is cover-fitted and mirrored, then movement is expanded around the centre (`reach = 1.25`) and clamped. |
+| The cursor has to sit exactly on the finger you see. | Landmarks go through the same mirror and cover fit as the backdrop video, with no extra scaling. Each hand keeps its identity by nearest-neighbour matching, because the model's left/right label can flip mid-swipe. |
+| Cutting with a fingertip is harder than with a mouse. | A fast slash hangs in the air for a second and still cuts fruit that flies into it. Bombs ignore it, so an old slash can never end a run. |
 | A resting or drifting hand should never cut anything. | Blades only emit cutting segments above a speed threshold, and hands get a higher threshold than a mouse. |
 | At 30 fps a fast swipe jumps more than a fruit's width between frames. | Hits are tested as segment-vs-circle on the swept path, so nothing can tunnel through. |
 | Randomly thrown fruit sometimes lands off screen or out of reach. | The spawner picks an apex and a landing point first, then solves the ballistics for the launch velocity. A test checks this on 500 generated waves. |

@@ -124,6 +124,8 @@ async function startRun(mode) {
   phase = 'playing';
   game = createGame(mode);
   fx.reset();
+  // The swipe that pressed Play must not cut the first wave.
+  for (const blade of [pointerBlade, ...handBlades.values()]) blade.clear();
   best = bestScore(mode);
   show(null);
 }
@@ -283,7 +285,10 @@ startLoop((dt, now) => {
   for (const blade of blades) {
     blade.prune(now);
     const segments = blade.takeSegments();
-    if (running) game.slice(segments);
+    if (running) {
+      game.slice(segments);
+      game.slice(blade.lingering(), { lingering: true });
+    }
   }
   if (running) {
     game.update(dt);

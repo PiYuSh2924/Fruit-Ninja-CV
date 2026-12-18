@@ -88,13 +88,17 @@ export class Game {
     if (chain) this.#awardCombo(chain);
   }
 
-  /** Apply blade segments: [{ ax, ay, bx, by, speed }]. */
-  slice(segments) {
+  /**
+   * Apply blade segments: [{ ax, ay, bx, by, speed }].
+   * `lingering` marks slashes left hanging in the air: they still cut fruit,
+   * but never set off a bomb the player has already swiped clear of.
+   */
+  slice(segments, { lingering = false } = {}) {
     if (this.over || segments.length === 0) return;
 
     for (const seg of segments) {
       for (const t of this.throwables) {
-        if (t.sliced) continue;
+        if (t.sliced || (lingering && t.kind === 'bomb')) continue;
         if (!segmentIntersectsCircle(seg.ax, seg.ay, seg.bx, seg.by, t.x, t.y, t.r)) continue;
 
         t.sliced = true;

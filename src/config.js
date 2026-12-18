@@ -11,8 +11,11 @@ export const BLITZ_SECONDS = 60;
 export const BLITZ_BOMB_PENALTY = 5;
 
 export const BLADE = {
-  // How long (seconds) a point stays in the visible trail.
+  // How long (seconds) a slow, harmless point stays in the visible trail.
   trailSeconds: 0.14,
+  // A fast slash hangs in the air this much longer, and fruit that flies into
+  // it is still cut. Bombs only react to the live edge of the blade.
+  lingerSeconds: 1,
   // A swipe only cuts when it moves at least this fast (world units / s).
   // Hands get a higher bar so a resting or drifting hand never slices.
   minSliceSpeed: { pointer: 650, hand: 900 },
